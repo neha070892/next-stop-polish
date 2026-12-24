@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each signed-in person can reach only their own progress. Everything else is refused.
+    match /users/{uid}/progress/{part} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && part in ['cards', 'mistakes', 'progress', 'talk']
+        && request.resource.data.keys().hasOnly(['json', 'at'])
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 900000
+        && request.resource.data.at == request.time;
+    }
+  }
+}

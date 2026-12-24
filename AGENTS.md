@@ -29,6 +29,8 @@ Run `node tools/check.js` after every content change. It must end with "No probl
 | `talk.js` | Role-play situations for the Talk screen |
 | `syn.js` | English meanings that are too close to offer as wrong answers for each other |
 | `alias.js` | Old id to new id, for questions that were reworded |
+| `cloud.js` | Optional Google sign-in with Firebase. Off while `CLOUD_CONFIG` is `null` |
+| `firestore.rules` | Who may read and write the online progress. Paste it into the Firebase console after a change; it doesn't deploy by itself |
 | `tools/check.js` | The content check. Not part of the site |
 
 To find your way in `app.js`, search for these: `today` (first screen), `session` (builds a daily round), `actions` (what buttons do), `drill` and `result` (ask a question, show the answer), `wordOrder` (dragging words), `card` (word cards), `mergeIn` (combines saved progress), `lectureHtml` (turns a lecture's text into a page), `route` (switches screens).
@@ -110,6 +112,14 @@ Keep these behaviours when you change the code:
 - Everything is in `localStorage`, under `polish-b1` (progress) and `polish-b1-run` (an unfinished round). Don't rename these keys, or everyone loses their progress.
 - Each entry has a time `t`. When two copies meet, the newer entry wins (`mergeIn`). Set `t` whenever you change an entry.
 - "Move progress" exports and imports the same data as text. Imported data is not trusted, so `addProgress` checks its shape.
+
+## Google sign-in
+
+- `cloud.js` holds the Firebase settings and calls. `app.js` holds the rest: `signedIn`, `follow` (keeps one online document and this browser the same), `accountView`, `goneOnline`.
+- It is always optional. Firebase is loaded only when someone opens the sign-in screen or is already signed in.
+- Online progress is at `users/{uid}/progress/{part}`, one document per entry of `DOCS`, stored as text. A new part needs its name in `firestore.rules`.
+- On the first sign-in the browser's progress is merged into the account. If another person used the browser before, their progress is put aside and comes back when they sign in again. Never merge two people's progress.
+- The values in `CLOUD_CONFIG` are public by design. Private keys and service account files must never be in this repository.
 
 ## Claude features
 

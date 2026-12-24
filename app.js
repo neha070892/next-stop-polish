@@ -59,38 +59,98 @@ function save(...docs) { store(); for (const d of docs) queue(d); }
 function queue(d) {
   const r = remote[d]; if (!r) return;
   r.dirty = true; clearTimeout(r.timer);
-  if (r.ready && !r.busy) r.timer = setTimeout(() => push(d), 1200);
+  if (r.ready && !r.busy) r.timer = setTimeout(() => push(d), cloud ? 8000 : 1200); // Firebase counts every write, so they are gathered
 }
 async function push(d) {
   const r = remote[d]; if (!r || !r.ready || r.busy || !r.dirty) return;
   clearTimeout(r.timer); r.busy = true; r.dirty = false;
-  try { await r.ref.set(JSON.parse(JSON.stringify(pick(DOCS[d])))); r.fails = 0; setSync('saved'); }
-  catch (e) { r.dirty = true; r.fails = (r.fails || 0) + 1; setSync('failed'); }
-  r.busy = false;
-  if (r.dirty && (r.fails || 0) < 5) r.timer = setTimeout(() => push(d), 1200 * 2 ** (r.fails || 0));
+  const slow = setTimeout(() => setSync('failed'), 15000); // offline, a write waits instead of failing
+  try { await r.ref.set(JSON.parse(JSON.stringify(pick(DOCS[d])))); r.fails = 0; if (remote[d] === r) { setSync('saved'); known(d); } }
+  catch (e) { r.dirty = true; r.fails = (r.fails || 0) + 1; if (remote[d] === r) setSync('failed'); }
+  clearTimeout(slow); r.busy = false;
+  if (remote[d] === r && r.dirty && (r.fails || 0) < 5) r.timer = setTimeout(() => push(d), 1200 * 2 ** (r.fails || 0));
 }
 function setSync(s) {
   syncState = s;
-  $('#sync').textContent = {local: 'Progress is saved in this browser.', saved: 'Progress is saved to your Claude account, so it follows you to your phone and laptop.',
+  $('#sync').textContent = {local: 'Progress is saved in this browser.', saved: `Progress is saved to your ${cloud ? 'Google' : 'Claude'} account, so it follows you to your phone and laptop.`,
     failed: 'Couldn’t save to your account just now. Your progress is kept in this browser, and the page will try again.'}[s];
 }
 async function connect() {
   setSync('local');
+  if (CLOUD) return startCloud();
   const c = window.claude; if (!c?.use) return;
   try {
     const [db, user] = await Promise.all([c.use('db'), c.use('user')]), id = db && user && await user.id();
     if (!id) return;
-    for (const d in DOCS) {
-      const r = remote[d] = {ref: db.doc('data/users/' + id + '/' + d)};
-      r.ref.onSnapshot(snap => {
-        if (snap.metadata.hasPendingWrites) return;
-        const data = snap.exists ? snap.data() : {};
-        const [changed, newer] = mergeIn({...Object.fromEntries(DOCS[d].map(k => [k, k === 'set' ? {t: 0} : {}])), ...data});
-        if (!snap.metadata.fromCache) { r.ready = true; if (syncState === 'local') setSync('saved'); if (newer) queue(d); }
-        if (changed) { store(); if (!live && !EX[view.slice(3)] && !TK[view] && !['INPUT', 'SELECT'].includes(document.activeElement?.tagName)) route(); badge(); }
-      }, () => { delete remote[d]; setSync('failed'); });
-    }
+    for (const d in DOCS) follow(d, db.doc('data/users/' + id + '/' + d));
   } catch { setSync('local'); }
+}
+function follow(d, ref) { // keeps one saved document and this browser's copy the same
+  const r = remote[d] = {ref};
+  r.stop = ref.onSnapshot(snap => {
+    if (snap.metadata.hasPendingWrites || remote[d] !== r) return;
+    if (cloud && !snap.metadata.fromCache) { if (snap.exists) known(d); else if (known().includes(d)) return goneOnline(); }
+    const data = snap.exists ? cloud ? cleaned(snap.data()) : snap.data() : {};
+    const [changed, newer] = mergeIn({...Object.fromEntries(DOCS[d].map(k => [k, k === 'set' ? {t: 0} : {}])), ...data});
+    if (!snap.metadata.fromCache) { r.ready = true; if (syncState === 'local' || cloud && !r.dirty && !r.busy) setSync('saved'); if (newer) queue(d); }
+    if (changed) { store(); refresh(); }
+  }, () => { delete remote[d]; setSync('failed'); });
+}
+const refresh = () => { if (!live && !EX[view.slice(3)] && !TK[view] && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) route(); badge(); };
+
+/* ---------- Google sign-in on the website (cloud.js). Inside Claude it isn't needed, because progress is already saved there ---------- */
+const CLOUD = !!window.CLOUD_CONFIG && !window.claude?.use;
+let cloud = null, me = null, cloudErr = '';
+const mem = {get: k => { try { return localStorage.getItem(LS + k); } catch { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem(LS + k) : localStorage.setItem(LS + k, v); } catch {} }};
+// Which online documents this browser has seen. If one of them disappears, the online copy was deleted on another device.
+function known(d) {
+  if (!me) return [];
+  let k; try { k = JSON.parse(mem.get('-known')); } catch {} if (k?.uid !== me.uid) k = {uid: me.uid, docs: []};
+  if (d && !k.docs.includes(d)) { k.docs.push(d); mem.set('-known', JSON.stringify(k)); }
+  return k.docs;
+}
+let opening = null;
+const openAccount = () => opening ||= window.openCloud().then(c => { cloud = c; c.onUser(signedIn); }).catch(e => { opening = null; throw e; });
+function detach() { for (const d in remote) { clearTimeout(remote[d].timer); remote[d].stop?.(); delete remote[d]; } }
+function signedIn(u) {
+  detach(); me = u; if (u) cloudErr = '';
+  if (u) {
+    const was = mem.get('-owner');
+    if (was && was !== u.uid) { // someone else used this browser: their progress is put aside, never mixed in
+      mem.set('@' + was, JSON.stringify(S)); run = null;
+      for (const k of Object.keys(S)) S[k] = k === 'set' ? {min: 20, t: 0} : {};
+      try { mergeIn(cleaned(JSON.parse(mem.get('@' + u.uid) || '{}'))); } catch {}
+      mem.set('@' + u.uid, null);
+    }
+    mem.set('-owner', u.uid); mem.set('-in', '1'); store();
+    for (const d in DOCS) follow(d, cloud.doc(d));
+  } else { mem.set('-in', null); setSync('local'); }
+  accountLink(); refresh();
+}
+async function goneOnline() {
+  detach(); mem.set('-owner', null); mem.set('-known', null);
+  try { await cloud.signOut(); } catch {}
+  cloudErr = 'Your saved data was deleted on another device, so you were signed out. The progress in this browser is still here.'; if (view === 'account') route();
+}
+function accountLink() { const a = $('#acc'); a.hidden = !CLOUD; a.className = me ? 'in' : ''; a.textContent = me ? (me.displayName || me.email || '?').trim()[0].toUpperCase() : 'Sign in'; me ? a.setAttribute('aria-label', 'Your account') : a.removeAttribute('aria-label'); }
+const cloudSays = e => ({'auth/popup-closed-by-user': 'The Google window was closed before you finished. Try again when you’re ready.', 'auth/cancelled-popup-request': '', 'auth/user-cancelled': 'Nothing was changed.',
+  'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site, then try again.', 'auth/unauthorized-domain': 'Sign-in isn’t switched on for this address yet.', 'auth/user-mismatch': 'That is a different Google account. Choose the one you’re signed in with.'})[e?.code] ?? 'That didn’t work. Check your internet connection and try again.';
+function accountView() {
+  if (!CLOUD) return today();
+  const privacy = `<h2>What is saved</h2><p>Your name, email address and picture from Google, and your progress in this course. They are stored with Firebase, a service by Google, only to bring your progress to your devices. They aren’t used for ads or shared with anyone else. Nothing is saved online unless you sign in.</p>`;
+  const note = `<p id="acs" class="small" role="status">${cloudErr}</p>`;
+  main.innerHTML = `<div class="wrap lecture"><h1>${me ? 'Your account' : 'Sign in'}</h1>` + (me
+    ? `<p class="sub">Signed in as ${esc(me.displayName || '')}${me.email ? ` (${esc(me.email)})` : ''}</p><p>Your progress is saved online. Sign in with the same Google account on your phone or another computer, and you’ll carry on where you stopped.</p>
+      <div class="row"><button data-do="signOut">Sign out</button></div>${note}<p class="small quiet">This browser keeps a copy of your progress after you sign out.</p>
+      ${privacy}<h2>Delete your saved data</h2><p>This deletes your account here and your progress online. The copy in this browser stays. It can’t be undone.</p><div class="row" id="del"><button data-do="delAsk">Delete my online data</button></div>`
+    : `<p class="sub">Study on your laptop and carry on from your phone. Signing in is optional: without it, everything works and stays in this browser.</p>
+      <div class="row"><button class="go" data-do="signIn" ${cloud ? '' : 'disabled'}>Continue with Google</button></div>${note}<p>What you’ve already done in this browser is added to your account, so nothing is lost.</p>${privacy}`) + '</div>';
+  // The code for sign-in loads here, before the button is pressed: browsers block a window that opens long after a click.
+  if (!cloud) openAccount().then(() => { const b = $('[data-do=signIn]'); if (b) b.disabled = false; }).catch(() => { const n = $('#acs'); if (n) n.textContent = 'Couldn’t reach the sign-in service. Check your internet connection and reload the page.'; });
+}
+async function startCloud() {
+  accountLink(); if (!mem.get('-in')) return;
+  try { await openAccount(); } catch { setSync('failed'); addEventListener('online', startCloud, {once: true}); }
 }
 addEventListener('visibilitychange', () => { if (document.hidden) for (const d in remote) push(d); });
 
@@ -278,10 +338,14 @@ const isMap = x => x && typeof x === 'object' && !Array.isArray(x);
 function addProgress(text) { // returns what went wrong, or '' when the progress was added
   let r; try { r = JSON.parse(text.trim()); } catch { return 'That isn’t a complete progress code. Copy the whole code and paste it again.'; }
   if (!isMap(r) || r.app !== LS) return 'That isn’t a progress code from this page.';
+  mergeIn(cleaned(r)); save(...Object.keys(DOCS)); badge(); return '';
+}
+function cleaned(r) { // keeps only entries of the right shape, for progress that comes from outside this page
+  if (!isMap(r)) return {};
   const parts = Object.values(DOCS).flat().filter(k => k !== 'set'), clean = {};
   for (const k of parts) if (isMap(r[k])) clean[k] = Object.fromEntries(Object.entries(r[k]).filter(([, v]) => isMap(v) && (k === 'days' ? ['s', 'n', 'r'].every(f => Number.isFinite(v[f])) : Number.isFinite(v.t))));
   if (isMap(r.set) && Number.isFinite(r.set.t) && [10, 20, 30].includes(r.set.min)) clean.set = r.set;
-  mergeIn(clean); save(...Object.keys(DOCS)); badge(); return '';
+  return clean;
 }
 
 /* ---------- exam practice ---------- */
@@ -514,6 +578,19 @@ const actions = {
   mis: () => start('mis', openNow().slice(0, 20).map(x => D(x[0]))),
   unlock: b => { S.set = {...S.set, [b.lv.toLowerCase()]: 1, t: Date.now()}; save('progress'); lvl = b.lv; routeView(); },
   more: () => { shown += 60; list(); },
+  signIn: async () => { const n = $('#acs'); n.textContent = ''; try { await cloud.signIn(); } catch (e) { n.textContent = cloudSays(e); } },
+  signOut: async () => { // the last answers are sent first, but a lost connection doesn't keep anyone signed in
+    const n = $('#acs'); n.textContent = 'Saving your last answers…';
+    await Promise.race([Promise.all(Object.keys(remote).map(push)), new Promise(f => setTimeout(f, 5000))]);
+    try { await cloud.signOut(); } catch (e) { n.textContent = cloudSays(e); }
+  },
+  delAsk: () => { $('#del').innerHTML = '<button data-do="delYes">Yes, delete it</button><button data-do="delNo">Keep it</button>'; $('#del button').focus(); },
+  delNo: () => accountView(),
+  delYes: async () => {
+    const parts = Object.keys(DOCS); $('#acs').textContent = 'Deleting…'; detach();
+    try { await cloud.remove(parts); mem.set('-owner', null); mem.set('-known', null); cloudErr = 'Your online data is deleted. The progress in this browser is still here.'; route(); }
+    catch (e) { if (me) signedIn(me); cloudErr = cloudSays(e); accountView(); }
+  },
   copyOut: async () => {
     const box = $('#mv1'); let ok = false;
     try { await navigator.clipboard.writeText(box.value); ok = true; } catch { box.focus(); box.select(); try { ok = document.execCommand('copy'); } catch {} }
@@ -829,7 +906,7 @@ let view = 'today';
 try { history.replaceState({v: 'today'}, ''); } catch {}
 function route() {
   live = false; document.body.classList.remove('playing'); clearInterval(ticker); hush(); rec?.stop(); $('#top').hidden = $('#foot').hidden = false;
-  const v = {today, route: routeView, grammar: grammarView, practice, talk: talkView, mistakes, exam: examView, state: stateView, move: moveView}[view], k = TK[view], e = EX[view.slice(3)];
+  const v = {today, route: routeView, grammar: grammarView, practice, talk: talkView, mistakes, exam: examView, state: stateView, move: moveView, account: accountView}[view], k = TK[view], e = EX[view.slice(3)];
   document.querySelectorAll('nav a').forEach(a => { const at = v ? view : e ? e.st ? 'state' : 'exam' : k ? 'talk' : LEC[view] ? 'grammar' : 'route', on = a.hash === '#' + at || a.dataset.also === at; on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   v ? v() : UNIT[view] ? unitView(UNIT[view]) : LEC[view] ? lectureView(LEC[view]) : e ? examTask(e) : k ? talkTask(k) : today(); badge();
 }
