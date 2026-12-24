@@ -165,7 +165,7 @@ function today() {
   const more = run ? '' : fresh ? '<button class="lnk" data-do="check">Already know A1? Take the check</button>' : (skipped() ? '<button class="lnk" data-do="restart">Learn A1 from the first topic</button>' : '');
   const weak = SKILLS.map(([n, ids]) => [n, pct(ids)]).filter(x => x[1] !== null).sort((a, b) => a[1] - b[1]).slice(0, 4), i = UNITS.indexOf(u), wn = Object.keys(S.cards).filter(k => WORDS[k]).length;
   main.innerHTML = `<div class="wrap"><section class="hero"><p class="when">${new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'})}</p><h1>${u.t}</h1><p class="lead">${text}</p>
-  <div class="row">${btns}</div>${more ? `<div class="row more">${more}</div>` : ''}${ride(u)}</section>
+  ${suggest(run ? LEC[run.les] : lessonOf(u.id), run ? 'resume' : 'session')}<div class="row">${btns}</div>${more ? `<div class="row more">${more}</div>` : ''}${ride(u)}</section>
   <div class="cols"><div><section><div class="hd"><h2>Coming up</h2><a href="#route">See the whole route</a></div><ul class="list">${UNITS.slice(i + 1).filter(x => !done(x.id)).slice(0, 4).map(row).join('')}</ul></section></div>
   <div><section><div class="hd"><h2>This week</h2><span class="quiet small">${plural(s, 'day')} in a row</span></div>${week()}<p class="quiet small">${ok ? 'Today is counted.' : `${GOAL - n} more ${GOAL - n === 1 ? 'answer' : 'answers'} today ${s ? 'to keep your streak' : 'to start a streak'}.`}</p><details><summary>Last five weeks</summary>${calendar()}<p class="quiet small">Longest streak: ${plural(longest(), 'day')}.</p></details></section>
   <section><h2>Progress</h2>${Object.keys(LV).map(l => bar(l, nDone(l) / LV[l].length * 100, `${nDone(l)} of ${LV[l].length} finished`)).join('')}<p class="quiet small">A topic is finished when you get 80% right in its test. <a href="#${u.id}">Go to this topic</a></p>${bar('Words started', wn / Object.keys(WORDS).length * 100, `${wn} of ${Object.keys(WORDS).length.toLocaleString('en')}`)}</section>
@@ -187,7 +187,7 @@ const wordLi = id => { const w = WORDS[id], c = S.cards[id]; return `<li>${sayBt
 function unitView(u) {
   const n = u.words.filter(w => !S.cards[w]).length;
   main.innerHTML = `<div class="wrap"><p class="small"><a href="#route">Back to the route</a></p><h1>${u.t}</h1><p class="sub" style="margin-bottom:16px">${u.lv} · ${u.goal}</p>
-  <div class="row gap-b"><button class="go" data-do="lesson" data-u="${u.id}">${S.units[u.id]?.l ? 'Repeat the lesson' : 'Start the lesson'}</button><button data-do="drill" data-u="${u.id}">Practise the grammar</button><button data-do="words" data-u="${u.id}">${n ? 'Learn the words (' + n + ' new)' : 'Review the words'}</button><button data-do="test" data-u="${u.id}">${done(u.id) ? 'Retake the test' : 'Take the topic test'}</button></div>
+  ${suggest(lessonOf(u.id), 'drill', u.id)}<div class="row gap-b"><button class="go" data-do="lesson" data-u="${u.id}">${S.units[u.id]?.l ? 'Repeat the lesson' : 'Start the lesson'}</button><button data-do="drill" data-u="${u.id}">Practise the grammar</button><button data-do="words" data-u="${u.id}">${n ? 'Learn the words (' + n + ' new)' : 'Review the words'}</button><button data-do="test" data-u="${u.id}">${done(u.id) ? 'Retake the test' : 'Take the topic test'}</button></div>
   <h2>The rule</h2>${ruleHtml(u)}${lecturesOf(u.id)}
   <h2>${u.words.length} words and phrases</h2><ul class="words">${u.words.map(wordLi).join('')}</ul></div>`;
 }
@@ -221,6 +221,17 @@ function mistakes() {
 /* ---------- grammar lectures: longer explanations that are open from the start (text and format: lectures.js) ---------- */
 const LEC = Object.fromEntries(LECTURES.map(l => [l.id, l]));
 const lecturesOf = id => { const own = LECTURES.filter(l => l.u.includes(id)); return own.length ? `<p class="small">Full explanation: ${own.map(l => `<a href="#${l.id}">${l.t}</a>`).join(' · ')}</p>` : ''; };
+// The one lesson to read before practising a topic: the lecture that starts from it, or the first that covers it.
+const BEFORE = {'a1-4': 'g-gender', 'a1-5': 'g-acc', 'a1-14': 'g-loc', 'a2-9': 'g-imp', 'a2-18': 'g-prep'};
+const lessonOf = id => LEC[BEFORE[id]] || LECTURES.find(l => l.u[0] === id) || LECTURES.find(l => l.u.includes(id));
+function mostly(items) { // the topic most of these questions belong to, among topics with a lesson
+  const n = {}; for (const x of items) { const u = x.k === 'd' && DRILLS[x.id].u; if (u && lessonOf(u)) n[u] = (n[u] || 0) + 1; }
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+}
+let back = null; // where the suggested lesson was opened from
+const suggest = (l, act, u = '') => !l ? '' : S.lec[l.id]
+  ? `<p class="before read"><span>✓ Grammar lesson read: ${l.t}</span><button class="lnk" data-do="read" data-i="${l.id}" data-act="${act}" data-u="${u}">Read it again</button></p>`
+  : `<div class="before"><p><b>Good to read first: ${l.t}</b><br>This ${act === 'resume' && run?.mode === 'test' ? 'test' : 'practice'} is easier after its grammar lesson. You can also skip it.</p><button data-do="read" data-i="${l.id}" data-act="${act}" data-u="${u}">Read the grammar</button></div>`;
 function grammarView() {
   const groups = [...new Set(LECTURES.map(l => l.g))], read = LECTURES.filter(l => S.lec[l.id]).length, next = LECTURES.find(l => !S.lec[l.id]);
   main.innerHTML = `<div class="wrap"><h1>Grammar</h1><p class="sub">Lectures in simple English, with Polish examples you can listen to. Read them in order, or open the one you need. ${read} of ${LECTURES.length} read.</p>
@@ -246,11 +257,11 @@ function lectureHtml(text) {
   }).join('');
 }
 function lectureView(l) {
-  const i = LECTURES.indexOf(l), prev = LECTURES[i - 1], next = LECTURES[i + 1];
-  main.innerHTML = `<div class="wrap lecture"><p class="small"><a href="#grammar">Back to all lectures</a></p><h1>${l.t}</h1><p class="sub">${l.g} · lecture ${i + 1} of ${LECTURES.length}</p>${NOSOUND}
+  const i = LECTURES.indexOf(l), from = back?.l === l.id, prev = LECTURES[i - 1], next = LECTURES[i + 1];
+  main.innerHTML = `<div class="wrap lecture"><p class="small"><a href="#grammar">Back to all lectures</a></p><h1>${l.t}</h1><p class="sub">${l.g} · lecture ${i + 1} of ${LECTURES.length}</p>${from ? `<p><button data-do="lecBack" data-i="${l.id}">${run && back.act !== 'drill' ? 'Back to your practice' : 'Go to the practice'}</button></p>` : ''}${NOSOUND}
   ${lectureHtml(l.x)}
-  <h2>Now practise</h2><p>Up to 12 questions on this. They come from ${l.u.map(u => `<a href="#${u}">${UNIT[u].t}</a> (${UNIT[u].lv})`).join(', ')}.</p>
-  <div class="row"><button class="go" data-do="lecDrill" data-i="${l.id}">Practise this</button><button data-do="lecDone" data-i="${l.id}">${next ? 'Done, next lecture' : 'Done, back to the list'}</button></div>
+  ${from ? `<h2>Finished reading?</h2><p>${run && back.act !== 'drill' ? 'Your practice is waiting where you left it.' : 'Now use it in the practice you were about to start.'}</p><div class="row"><button class="go" data-do="lecBack" data-read="1" data-i="${l.id}">${run && back.act !== 'drill' ? 'Done, back to your practice' : 'Done, start the practice'}</button></div>` : `<h2>Now practise</h2><p>Up to 12 questions on this. They come from ${l.u.map(u => `<a href="#${u}">${UNIT[u].t}</a> (${UNIT[u].lv})`).join(', ')}.</p>
+  <div class="row"><button class="go" data-do="lecDrill" data-i="${l.id}">Practise this</button><button data-do="lecDone" data-i="${l.id}">${next ? 'Done, next lecture' : 'Done, back to the list'}</button></div>`}
   <p class="small quiet turn">${prev ? `<a href="#${prev.id}">Previous: ${prev.t}</a>` : ''}${next ? `<a href="#${next.id}">Next: ${next.t}</a>` : ''}</p></div>`;
 }
 
@@ -474,6 +485,7 @@ function allDone(head, text, again, u) {
 const RESTING = 'You answered all of these right recently, so they are resting. Each one comes back after a few days.';
 function start(mode, items, extra = {}, none) {
   if (!items.length) return none?.();
+  if (['session', 'drill', 'mis', 'test'].includes(mode)) extra = {les: lessonOf(extra.u || (mode === 'session' ? current().id : mostly(items)))?.id, ...extra};
   run = {mode, q: items, i: 0, right: 0, n: 0, s: 0, day: ymd(), by: {}, ...extra}; store(); play();
 }
 const actions = {
@@ -493,7 +505,10 @@ const actions = {
   },
   words: b => { const w = UNIT[b.u].words, f = w.filter(x => !S.cards[x]).slice(0, 10); start('cards', f.length ? f.map(N) : shuffle(w.filter(x => !wordRests(x))).map(W), {u: b.u}, () => allDone('No words are due', 'You know all the words of this topic for now. Each one comes back when it is time to review it.', shuffle(w).map(W))); },
   due: () => start('cards', dueCards().slice(0, 40).map(W)), new: () => start('cards', newWords(10).map(N)),
-  lecDrill: b => { const all = LEC[b.i].u.flatMap(u => pool(UNIT[u])); start('drill', askable(all).slice(0, 12).map(D), {}, () => allDone('All right so far', RESTING, dueSoon(all).slice(0, 12).map(D))); },
+  lecDrill: b => { const all = LEC[b.i].u.flatMap(u => pool(UNIT[u])); start('drill', askable(all).slice(0, 12).map(D), {les: 0}, () => allDone('All right so far', RESTING, dueSoon(all).slice(0, 12).map(D))); },
+  // Reads a suggested lesson; its last button goes back to what the learner was about to do.
+  read: b => { back = {l: b.i, act: b.act, u: b.u}; go(b.i); },
+  lecBack: b => { const {act, u} = back; back = null; if (b.read) { S.lec[b.i] = {t: Date.now()}; save('progress'); } actions[run && act !== 'drill' ? 'resume' : act === 'resume' ? 'session' : act]({u}); },
   lecDone: b => { S.lec[b.i] = {t: Date.now()}; save('progress'); const next = LECTURES[LECTURES.indexOf(LEC[b.i]) + 1]; go(next ? next.id : 'grammar'); },
   skill: b => { const all = SKILLS[b.i][1].filter(taught).flatMap(u => pool(UNIT[u])); start('drill', askable(all).slice(0, 15).map(D), {}, () => allDone('All right so far', RESTING, dueSoon(all).slice(0, 15).map(D))); },
   mis: () => start('mis', openNow().slice(0, 20).map(x => D(x[0]))),
@@ -521,7 +536,7 @@ function count(ok) { const s = tick(ok); run.n++; run.s += s; if (ok) run.right+
 const later = (item, gap) => run.q.splice(Math.min(run.q.length, run.i + gap), 0, item);
 function shell(kind, body) {
   document.body.classList.add('playing');
-  main.innerHTML = `<div class="run"><div class="prog"><button class="x" data-run="quit">Close</button><div role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="${run.q.length}" aria-valuenow="${run.i}"><i style="width:${run.i / run.q.length * 100}%"></i></div><span class="quiet small">${run.q.length - run.i} left</span></div><p class="kind">${kind}</p>${body}</div>`;
+  main.innerHTML = `<div class="run"><div class="prog"><button class="x" data-run="quit">Close</button><div role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="${run.q.length}" aria-valuenow="${run.i}"><i style="width:${run.i / run.q.length * 100}%"></i></div><span class="quiet small">${run.q.length - run.i} left</span></div>${run.i === 0 && run.les ? suggest(LEC[run.les], 'resume') : ''}<p class="kind">${kind}</p>${body}</div>`;
   scrollTo(0, 0);
 }
 function play() {
