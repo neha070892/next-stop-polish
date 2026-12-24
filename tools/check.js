@@ -6,7 +6,7 @@ const box = vm.createContext({});
 vm.runInContext('var window = globalThis;', box);
 for (const f of files.filter(f => f !== 'app.js')) vm.runInContext(read(f), box, {filename: f});
 new vm.Script(read('app.js'), {filename: 'app.js'}); // syntax only
-const {units, tests, alias} = vm.runInContext('({units: UNITS, tests: TESTQ, alias: ALIAS})', box);
+const {units, tests, alias, lectures} = vm.runInContext('({units: UNITS, tests: TESTQ, alias: ALIAS, lectures: LECTURES})', box);
 
 const problems = [], bad = (where, what) => problems.push(`${where}: ${what}`);
 const hash = s => { let h = 5381; for (const c of s) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return 'd' + h.toString(36); }; // same as in app.js
@@ -38,5 +38,21 @@ for (const u of units) {
 for (const id in tests) if (!units.some(u => u.id === id)) bad(id, 'has test questions but no topic');
 for (const [from, to] of Object.entries(alias)) if (!ids.has(to) && !alias[to]) bad('alias.js', `${from} points to ${to}, which is not a question`);
 
-console.log(`${units.length} topics, ${words.size} words, ${ids.size} questions`);
+const unitIds = new Set(units.map(u => u.id));
+if (twice(lectures.map(l => l.id))) bad('lectures.js', 'two lectures have the same id');
+for (const l of lectures) {
+  if (!l.g || !l.t || !l.s || !l.u?.length) bad(l.id, 'a lecture needs g, t, s and u');
+  for (const u of l.u || []) if (!unitIds.has(u)) bad(l.id, `points to ${u}, which is not a topic`);
+  let head = null; // the header of the table being read
+  for (const b of l.x.split('\n')) {
+    if (!b.trim()) bad(l.id, 'has an empty line');
+    if ((b.match(/\*/g) || []).length % 2) bad(l.id, `a * is missing: ${b}`);
+    if (b[0] === '>' && b.split('|').length !== 2) bad(l.id, `an example needs Polish|English: ${b}`);
+    if (b[0] !== '|') { head = null; continue; }
+    const row = b.slice(1).split('|');
+    if (!head || row[0] === head[0]) head = row; else if (row.length !== head.length) bad(l.id, `a table row needs ${head.length} cells: ${b}`);
+  }
+}
+
+console.log(`${units.length} topics, ${lectures.length} lectures, ${words.size} words, ${ids.size} questions`);
 if (problems.length) { console.log(problems.join('\n')); process.exitCode = 1; } else console.log('No problems found.');

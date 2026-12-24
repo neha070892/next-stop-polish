@@ -24,13 +24,14 @@ Run `node tools/check.js` after every content change. It must end with "No probl
 | `content-a1.js`, `content-a1b.js`, `content-a2.js`, `content-a2b.js`, `content-b1.js` | Topics |
 | `content-life.js` | Extra questions, added to A1 and A2 topics |
 | `content-test.js` | `TESTQ`: questions used only in each topic's test |
+| `lectures.js` | `LECTURES`: the longer explanations on the Grammar screen |
 | `exam.js`, `state.js` | telc B1 style tasks, and a practice paper for the Polish state exam |
 | `talk.js` | Role-play situations for the Talk screen |
 | `syn.js` | English meanings that are too close to offer as wrong answers for each other |
 | `alias.js` | Old id to new id, for questions that were reworded |
 | `tools/check.js` | The content check. Not part of the site |
 
-To find your way in `app.js`, search for these: `today` (first screen), `session` (builds a daily round), `actions` (what buttons do), `drill` and `result` (ask a question, show the answer), `wordOrder` (dragging words), `card` (word cards), `mergeIn` (combines saved progress), `route` (switches screens).
+To find your way in `app.js`, search for these: `today` (first screen), `session` (builds a daily round), `actions` (what buttons do), `drill` and `result` (ask a question, show the answer), `wordOrder` (dragging words), `card` (word cards), `mergeIn` (combines saved progress), `lectureHtml` (turns a lecture's text into a page), `route` (switches screens).
 
 ## Content format
 
@@ -63,6 +64,25 @@ Rules for questions:
 - Give the English meaning of the whole line. The page shows it only after the answer.
 - Use varied sentences from adult life: work, renting, offices, travel, health. Avoid textbook filler.
 - Exam tasks are written for this project. Never copy official exam papers.
+
+### Lectures
+
+A lecture in `lectures.js` has `id`, `g` (its group in the list), `t` (title), `s` (one-line summary), `u` (ids of the topics its practice button uses) and `x` (the text). In `x`, every line is one block, with no empty lines:
+
+```
+# A heading
+A paragraph. *Polish words* go between stars and are shown in bold.
+> Czytam książkę.|I'm reading a book.
+|Gender|pl:Example
+|feminine|dobra kawa
+! A tip, shown in a tinted box.
+```
+
+- `>` is an example with a speaker. It always needs its English.
+- `|` is a table row, and the first row is the header. `pl:` marks a column of Polish, where every cell gets a speaker. Words in brackets are shown but not read aloud.
+- Two tables can follow each other: a row that starts with the same word as the header, or has another number of cells, opens a new one.
+- `*stars*` don't work inside examples or `pl:` columns.
+- Lectures link both ways: each topic page links to the lectures that list it in `u`.
 
 ### Common changes
 

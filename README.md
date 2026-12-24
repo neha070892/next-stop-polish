@@ -9,6 +9,7 @@ An interactive Polish course for English speakers, from the first sounds (A1) to
 ## What's inside
 
 - **68 topics** in a fixed route: 23 for A1, 22 for A2 and 23 for B1. Each one has a rule, a table, its own words, practice questions and a short test.
+- **28 grammar lectures** on nouns and gender, the seven cases, adjectives, pronouns, verbs and sentences. Each one explains its subject in simple English, with tables, translated examples you can listen to and a practice round.
 - **About 2,200 words and phrases** on spaced-repetition cards.
 - **More than 1,300 questions**: choose the form, type the missing word, or drag words into order. After each answer you see the full sentence, its English meaning and a short reason.
 - **A daily session** of 10, 20 or 30 minutes that mixes due words, new words, past mistakes and the current topic.
@@ -52,6 +53,7 @@ Audio uses the Polish voice on your device. Microsoft Edge usually has one built
 | `content-b1.js` | B1 topics |
 | `content-life.js` | Extra everyday sentences for the A1 and A2 topics |
 | `content-test.js` | Questions kept only for the topic tests |
+| `lectures.js` | Grammar lectures |
 | `exam.js`, `state.js` | Practice tasks for the two exams |
 | `talk.js` | Role-play situations |
 | `syn.js` | Words too close in meaning to be offered as wrong answers |

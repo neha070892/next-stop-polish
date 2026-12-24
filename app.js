@@ -30,8 +30,8 @@ for (const u of UNITS) if (u.sk) (BASE[u.sk] ||= []).push(u.id);
 const SKILLS = Object.entries(BASE);
 
 /* ---------- saved state: every entry carries its time t, so two devices can be merged ---------- */
-const S = {cards: {}, mis: {}, units: {}, dr: {}, ex: {}, talk: {}, days: {}, set: {min: 20, t: 0}};
-const DOCS = {cards: ['cards'], mistakes: ['mis'], progress: ['units', 'dr', 'ex', 'days', 'set'], talk: ['talk']};
+const S = {cards: {}, mis: {}, units: {}, dr: {}, ex: {}, lec: {}, talk: {}, days: {}, set: {min: 20, t: 0}};
+const DOCS = {cards: ['cards'], mistakes: ['mis'], progress: ['units', 'dr', 'ex', 'lec', 'days', 'set'], talk: ['talk']};
 const LS = 'polish-b1';
 let run = null;
 try { mergeIn(JSON.parse(localStorage.getItem(LS) || '{}')); run = JSON.parse(localStorage.getItem(LS + '-run') || 'null'); } catch {}
@@ -39,7 +39,7 @@ if (run && (run.day !== ymd() || run.q.some(x => !({d: DRILLS, r: UNIT}[x.k] || 
 
 function mergeIn(r) { // returns [local changed, local has something newer]
   let changed = false, newer = false;
-  for (const part of ['cards', 'mis', 'units', 'dr', 'ex', 'talk']) {
+  for (const part of ['cards', 'mis', 'units', 'dr', 'ex', 'lec', 'talk']) {
     const L = S[part], R = r[part] || {};
     for (const k in R) if (!L[k] || R[k].t > L[k].t) { L[k] = {...R[k]}; changed = true; }
     if (part in r || r._full) for (const k in L) if (!R[k] || L[k].t > R[k].t) newer = true;
@@ -188,7 +188,7 @@ function unitView(u) {
   const n = u.words.filter(w => !S.cards[w]).length;
   main.innerHTML = `<div class="wrap"><p class="small"><a href="#route">Back to the route</a></p><h1>${u.t}</h1><p class="sub" style="margin-bottom:16px">${u.lv} · ${u.goal}</p>
   <div class="row gap-b"><button class="go" data-do="lesson" data-u="${u.id}">${S.units[u.id]?.l ? 'Repeat the lesson' : 'Start the lesson'}</button><button data-do="drill" data-u="${u.id}">Practise the grammar</button><button data-do="words" data-u="${u.id}">${n ? 'Learn the words (' + n + ' new)' : 'Review the words'}</button><button data-do="test" data-u="${u.id}">${done(u.id) ? 'Retake the test' : 'Take the topic test'}</button></div>
-  <h2>The rule</h2>${ruleHtml(u)}
+  <h2>The rule</h2>${ruleHtml(u)}${lecturesOf(u.id)}
   <h2>${u.words.length} words and phrases</h2><ul class="words">${u.words.map(wordLi).join('')}</ul></div>`;
 }
 
@@ -199,7 +199,7 @@ function practice() {
   <ul class="list narrow"><li><a href="#mistakes"><span><h3>Mistake notebook</h3><p>${openMis().length ? plural(openMis().length, 'mistake') + ' to go over' : 'Nothing to go over yet'}</p></span><span class="tag">Open</span></a></li></ul>
   <h2>Flashcards</h2><p>${due ? plural(due, 'word') + ' ready to review now.' : 'Nothing is due. You can still learn new words.'}</p>
   <div class="row gap-b">${due ? '<button class="go" data-do="due">Review words</button>' : ''}<button data-do="new">Learn 10 new words</button></div>
-  <h2>Grammar drills</h2><div class="skills gap-b">${SKILLS.map(([n, ids], i) => `<button data-do="skill" data-i="${i}" ${ids.some(taught) ? '' : 'disabled'}>${bar(n, pct(ids), ids.some(taught) ? pct(ids) === null ? 'new' : undefined : 'after its lesson')}</button>`).join('')}</div>
+  <h2>Grammar drills</h2><p>To read about a topic first, open the <a href="#grammar">grammar lectures</a>.</p><div class="skills gap-b">${SKILLS.map(([n, ids], i) => `<button data-do="skill" data-i="${i}" ${ids.some(taught) ? '' : 'disabled'}>${bar(n, pct(ids), ids.some(taught) ? pct(ids) === null ? 'new' : undefined : 'after its lesson')}</button>`).join('')}</div>
   <h2>All words</h2><label for="q" class="small quiet">Search in Polish or English</label><input id="q" type="search" autocomplete="off" value="${esc(q)}" style="margin:4px 0 10px"><ul class="words" id="wl"></ul><div id="more" style="margin-top:16px"></div></div>`;
   list(); $('#q').oninput = e => { q = e.target.value; shown = 40; list(); };
 }
@@ -216,6 +216,42 @@ function mistakes() {
   main.innerHTML = `<div class="wrap"><h1>Mistake notebook</h1><p class="sub">Every drill you get wrong lands here and comes back in later sessions. Get it right on two different days and it leaves.</p>
   ${m.length ? `<div class="row" style="margin-bottom:20px">${openNow().length ? '<button class="go" data-do="mis">Practise these now</button>' : ''}<span class="quiet">${plural(m.length, 'mistake')} open${openNow().length ? '' : '. You got them right today, so they come back tomorrow.'}</span></div><ul class="mis">${m.map(([k, x]) => { const d = DRILLS[k]; return `<li><p>${fill(d.p, d.ans[0])}</p>${d.en && d.k !== 'o' ? `<p class="small quiet">${esc(d.en)}</p>` : ''}${x.g ? `<p class="small">You wrote: <span class="no-t">${esc(x.g)}</span></p>` : ''}<p class="quiet small">${esc(d.why)}</p><p class="small quiet"><a href="#${d.u}">${UNIT[d.u].t}</a>${x.ok ? ' · right once, one more to go' : ''}</p></li>`; }).join('')}</ul>` : '<p><b>Nothing here yet.</b> Mistakes from your drills are added by themselves.</p>'}
   ${hard.length ? `<h2 style="margin-top:32px">Words you keep forgetting</h2><ul class="words">${hard.map(wordLi).join('')}</ul>` : ''}</div>`;
+}
+
+/* ---------- grammar lectures: longer explanations that are open from the start (text and format: lectures.js) ---------- */
+const LEC = Object.fromEntries(LECTURES.map(l => [l.id, l]));
+const lecturesOf = id => { const own = LECTURES.filter(l => l.u.includes(id)); return own.length ? `<p class="small">Full explanation: ${own.map(l => `<a href="#${l.id}">${l.t}</a>`).join(' · ')}</p>` : ''; };
+function grammarView() {
+  const groups = [...new Set(LECTURES.map(l => l.g))], read = LECTURES.filter(l => S.lec[l.id]).length, next = LECTURES.find(l => !S.lec[l.id]);
+  main.innerHTML = `<div class="wrap"><h1>Grammar</h1><p class="sub">Lectures in simple English, with Polish examples you can listen to. Read them in order, or open the one you need. ${read} of ${LECTURES.length} read.</p>
+  ${next ? `<div class="row gap-b"><a class="btn go" href="#${next.id}">${read ? 'Next' : 'Start with'}: ${next.t}</a></div>` : ''}
+  ${groups.map(g => `<h2>${g}</h2><ul class="list">${LECTURES.filter(l => l.g === g).map(l => `<li class="${S.lec[l.id] ? 'done' : ''}"><a href="#${l.id}"><span class="num">${LECTURES.indexOf(l) + 1}</span><span><h3>${l.t}</h3><p>${l.s}</p></span><span class="tag">${S.lec[l.id] ? 'Read' : ''}</span></a></li>`).join('')}</ul>`).join('')}</div>`;
+}
+const rich = t => esc(t).replace(/\*([^*]+)\*/g, '<b lang="pl">$1</b>');
+const said = c => { const t = spoken(c.replace(/[„”]/g, '')); return t ? `<button class="wd" data-say="${esc(t)}" aria-label="Listen to ${esc(t)}"><span lang="pl">${esc(c)}</span>${SPK}</button>` : esc(c); };
+function lectureHtml(text) {
+  const kind = l => '#>|!'.includes(l[0]) ? l[0] : 'p', blocks = [];
+  for (const l of text.split('\n')) { // neighbouring examples, and rows of one table, belong together
+    const k = kind(l), last = blocks.at(-1), t = k === 'p' ? l : l.slice(1).trim();
+    // Two tables may follow each other: a row of another width, or one that starts like the header, opens a new one.
+    const fresh = k === '|' && last?.k === k && (t.split('|').length !== last.rows[0].split('|').length || t.split('|')[0] === last.rows[0].split('|')[0]);
+    if (last?.k === k && '>|'.includes(k) && !fresh) last.rows.push(t); else blocks.push({k, rows: [t]});
+  }
+  return blocks.map(({k, rows}) => {
+    if (k === '#') return `<h2>${rich(rows[0])}</h2>`;
+    if (k === '!') return `<p class="tip"><b>Tip</b> ${rich(rows[0])}</p>`;
+    if (k === '>') return `<ul class="says">${rows.map(r => { const [pl, en] = r.split('|'); return `<li>${sayBtn(pl)}<span><b lang="pl">${esc(pl)}</b><small>${esc(en)}</small></span></li>`; }).join('')}</ul>`;
+    if (k === '|') { const [head, ...body] = rows.map(r => r.split('|')), pl = head.map(h => h.startsWith('pl:')); return `<div class="scroll"><table class="${head.length > 3 ? 'tight' : ''}"><thead><tr>${head.map(h => `<th>${esc(h.replace(/^pl:/, ''))}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map((c, i) => `<td>${pl[i] ? said(c) : rich(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
+    return `<p>${rich(rows[0])}</p>`;
+  }).join('');
+}
+function lectureView(l) {
+  const i = LECTURES.indexOf(l), prev = LECTURES[i - 1], next = LECTURES[i + 1];
+  main.innerHTML = `<div class="wrap lecture"><p class="small"><a href="#grammar">Back to all lectures</a></p><h1>${l.t}</h1><p class="sub">${l.g} · lecture ${i + 1} of ${LECTURES.length}</p>${NOSOUND}
+  ${lectureHtml(l.x)}
+  <h2>Now practise</h2><p>Up to 12 questions on this. They come from ${l.u.map(u => `<a href="#${u}">${UNIT[u].t}</a> (${UNIT[u].lv})`).join(', ')}.</p>
+  <div class="row"><button class="go" data-do="lecDrill" data-i="${l.id}">Practise this</button><button data-do="lecDone" data-i="${l.id}">${next ? 'Done, next lecture' : 'Done, back to the list'}</button></div>
+  <p class="small quiet turn">${prev ? `<a href="#${prev.id}">Previous: ${prev.t}</a>` : ''}${next ? `<a href="#${next.id}">Next: ${next.t}</a>` : ''}</p></div>`;
 }
 
 /* ---------- moving progress: the page can run in several places, and each one keeps its own copy ---------- */
@@ -457,6 +493,8 @@ const actions = {
   },
   words: b => { const w = UNIT[b.u].words, f = w.filter(x => !S.cards[x]).slice(0, 10); start('cards', f.length ? f.map(N) : shuffle(w.filter(x => !wordRests(x))).map(W), {u: b.u}, () => allDone('No words are due', 'You know all the words of this topic for now. Each one comes back when it is time to review it.', shuffle(w).map(W))); },
   due: () => start('cards', dueCards().slice(0, 40).map(W)), new: () => start('cards', newWords(10).map(N)),
+  lecDrill: b => { const all = LEC[b.i].u.flatMap(u => pool(UNIT[u])); start('drill', askable(all).slice(0, 12).map(D), {}, () => allDone('All right so far', RESTING, dueSoon(all).slice(0, 12).map(D))); },
+  lecDone: b => { S.lec[b.i] = {t: Date.now()}; save('progress'); const next = LECTURES[LECTURES.indexOf(LEC[b.i]) + 1]; go(next ? next.id : 'grammar'); },
   skill: b => { const all = SKILLS[b.i][1].filter(taught).flatMap(u => pool(UNIT[u])); start('drill', askable(all).slice(0, 15).map(D), {}, () => allDone('All right so far', RESTING, dueSoon(all).slice(0, 15).map(D))); },
   mis: () => start('mis', openNow().slice(0, 20).map(x => D(x[0]))),
   unlock: b => { S.set = {...S.set, [b.lv.toLowerCase()]: 1, t: Date.now()}; save('progress'); lvl = b.lv; routeView(); },
@@ -776,9 +814,9 @@ let view = 'today';
 try { history.replaceState({v: 'today'}, ''); } catch {}
 function route() {
   live = false; document.body.classList.remove('playing'); clearInterval(ticker); hush(); rec?.stop(); $('#top').hidden = $('#foot').hidden = false;
-  const v = {today, route: routeView, practice, talk: talkView, mistakes, exam: examView, state: stateView, move: moveView}[view], k = TK[view], e = EX[view.slice(3)];
-  document.querySelectorAll('nav a').forEach(a => { const at = v ? view : e ? e.st ? 'state' : 'exam' : k ? 'talk' : 'route', on = a.hash === '#' + at || a.dataset.also === at; on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  v ? v() : UNIT[view] ? unitView(UNIT[view]) : e ? examTask(e) : k ? talkTask(k) : today(); badge();
+  const v = {today, route: routeView, grammar: grammarView, practice, talk: talkView, mistakes, exam: examView, state: stateView, move: moveView}[view], k = TK[view], e = EX[view.slice(3)];
+  document.querySelectorAll('nav a').forEach(a => { const at = v ? view : e ? e.st ? 'state' : 'exam' : k ? 'talk' : LEC[view] ? 'grammar' : 'route', on = a.hash === '#' + at || a.dataset.also === at; on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  v ? v() : UNIT[view] ? unitView(UNIT[view]) : LEC[view] ? lectureView(LEC[view]) : e ? examTask(e) : k ? talkTask(k) : today(); badge();
 }
 function go(v) { if (v !== view) try { history.pushState({v}, ''); } catch {} view = v; if (v === 'route') lvl = null; route(); scrollTo(0, 0); }
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a) { e.preventDefault(); go(a.hash.slice(1)); } });

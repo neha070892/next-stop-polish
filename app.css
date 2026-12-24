@@ -19,7 +19,7 @@ nav a:hover{color:var(--ink)}nav p{margin:0}
 #pill{display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:500;font-size:14px;text-decoration:none;white-space:nowrap}#pill i{font-style:normal}#pill u{text-decoration:none;display:none}
 .flame{width:18px;height:18px;color:var(--acc);flex:none}.off .flame{color:var(--mute)}
 #foot{color:var(--mute);font-size:13px;padding-block:0 24px}
-button,.btn{font:500 14px/1.2 Geist,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button,.btn{text-decoration:none;font:500 14px/1.2 Geist,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 button:hover{background:var(--soft)}
 .go{background:var(--fill);border-color:var(--fill);color:#fff}.go:hover{background:light-dark(#1b3a86,#3e66cd)}
 .lnk{border:0;background:none;color:var(--acc);padding:0;font-weight:500}.lnk:hover{background:none;text-decoration:underline}
@@ -125,6 +125,11 @@ textarea.short{min-height:110px}textarea.short+.row{margin-top:10px}.playing #to
 .wd svg{width:16px;height:16px;flex:none;color:var(--acc)}.mute .wd{pointer-events:none}.mute .wd svg{display:none}.mute .rules li:has(.vox){display:none}
 .nosound{display:none;background:var(--soft);border-radius:8px;padding:12px 16px;max-width:none}.mute.settled .nosound{display:block}
 #snd:not(:empty){position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:8px;padding:10px 16px;margin:0;font-size:14px;z-index:9;width:max-content;max-width:90vw}#snd:empty{display:none}
+/* lectures */
+.lecture>p{max-width:66ch}.lecture>p b,.lecture li b,.lecture td b{font-weight:600}.lecture h2{margin-top:32px}.lecture table{margin-top:4px}
+.says{list-style:none;padding:0;margin:0 0 16px;max-width:66ch}.says li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px;align-items:center;padding:4px 0}.says .say{width:36px;justify-content:flex-start}.says small{display:block;color:var(--mute);font-size:14px}.mute .says li{grid-template-columns:minmax(0,1fr)}.mute .says .say{display:none}
+.lecture>.tip{background:var(--tint);border-radius:8px;padding:10px 14px;margin:0 0 20px}.tip>b:first-child{color:var(--acc);margin-right:4px}
+.turn{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;margin-top:24px}
 /* talk */
 .chat{max-width:720px}.goals{list-style:none;padding:0;margin:0 0 20px;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--mute)}
 .goals li::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--mute);margin-right:7px}.goals .ok{color:var(--ok)}.goals .ok::before{background:var(--ok);border-color:var(--ok)}
@@ -143,8 +148,9 @@ nav p{font-size:13px;color:var(--mute);padding:20px 12px 6px}.slim,.swap{display
 .cols{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.narrow{display:none}}
 @media(max-width:899px){.wide{display:none!important}.mc{display:none}
 #top{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}#top>div{display:flex;justify-content:space-between;align-items:center;height:52px;padding-inline:20px}
-nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom,0);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:6}
-nav a{flex-direction:column;justify-content:center;gap:3px;height:58px;font-size:13px;line-height:1.2}nav a[aria-current]{color:var(--acc)}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom,0);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));z-index:6}
+nav a{flex-direction:column;justify-content:center;gap:3px;height:58px;font-size:12px;line-height:1.2}nav a[aria-current]{color:var(--acc)}
 #foot{padding-bottom:88px}}
 @media(max-width:600px){.hero{padding:24px 20px 14px}.hero h1{font-size:28px}.ride{height:104px;--e:20px;--w:112px;margin-inline:-20px}h1{font-size:25px}#pill i{display:none}#pill u{display:inline}}
 @media(max-width:600px){.tight{font-size:13px}.tight td,.tight th{padding-right:8px}.tight .wd{gap:3px}.tight .wd svg{width:13px;height:13px}}
+@media(max-width:359px){nav{padding-inline:0}nav a{font-size:11px}}
