@@ -2,6 +2,8 @@
 
 An interactive Polish course for English speakers, from the first sounds (A1) to exam level (B1). It runs in the browser, with no sign-up and nothing to install.
 
+**Open it: <https://next-stop-polish.vercel.app>**
+
 ![The Today screen](docs/today.png)
 
 ## What's inside
@@ -74,3 +76,7 @@ A question's id comes from its text and answer. If you reword one, add its old a
 - The exam tasks are original practice material. They are not official papers, and this project is not connected with telc or the Polish state certification body.
 - The Polish has not been reviewed by a teacher. If you find a mistake, please open an issue.
 - Part of the synonym list in `syn.js` was drawn from [WordNet 3.1](https://wordnet.princeton.edu/), © Princeton University.
+
+## License
+
+[MIT](LICENSE)
