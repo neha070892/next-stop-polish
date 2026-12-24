@@ -1,5 +1,4 @@
-/* A1 units. Word lines: Polish|English|example (optional).
-   Drill lines: c|prompt|right;wrong;wrong|why   t|prompt|answer / other answer|why   o|English|Polish sentence / other order|why */
+/* A1 units. The line formats for words and questions are described in AGENTS.md. */
 window.UNITS = window.UNITS || [];
 UNITS.push(
 {id:'a1-1',lv:'A1',t:'Introducing yourself',goal:'Say who you are, where you are from and what you speak.',

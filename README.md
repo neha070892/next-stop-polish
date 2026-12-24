@@ -56,6 +56,9 @@ Audio uses the Polish voice on your device. Microsoft Edge usually has one built
 | `talk.js` | Role-play situations |
 | `syn.js` | Words too close in meaning to be offered as wrong answers |
 | `alias.js` | Ids of reworded questions, so saved progress still fits |
+| `tools/check.js` | Checks the questions for mistakes: `node tools/check.js` |
+
+If you want to change something, start with [AGENTS.md](AGENTS.md). It explains how the code, the questions and the saved progress work. Coding assistants read it too.
 
 ### Adding a question
 
