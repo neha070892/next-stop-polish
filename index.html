@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Next Stop Polish</title>
+<meta name="claude:search" content="An interactive Polish course for English speakers, from A1 to B1, with a side menu, quiet colours and a small tram that moves along the route. People follow lessons by topic, do a daily session of flashcards and grammar drills, keep a day streak, review a notebook of their mistakes, role-play everyday conversations with AI and practise telc B1 style tasks and a full practice paper for the Polish state B1 exam. Also a spaced repetition vocabulary trainer, similar to Duolingo or Anki but for adults.">
+<meta name="description" content="An interactive Polish course for English speakers, from A1 to B1.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="app.css">
+</head><body>
+<header id="top"><div><a href="#today" id="brand">Next Stop Polish</a>
+<nav aria-label="Main">
+<a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Today</span></a>
+<a href="#route"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 18h7a3.500 3.500 0 0 0 0-7H9a3 3 0 0 1 0-5h7"/></svg><span>Route</span></a>
+<a href="#practice" data-also="mistakes" class="pr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg><span>Practice</span></a>
+<a href="#talk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><span>Talk</span></a>
+<a href="#mistakes" class="wide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/></svg><span>Mistakes<b class="mc"></b></span></a>
+<p class="wide">Exams</p>
+<a href="#exam" class="wide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 4-9 4-9-4zM7 10v5c3 2.500 7 2.500 10 0v-5M21 8v6"/></svg><span>telc B1</span></a>
+<a href="#state" class="wide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l8-5 8 5zM6 9v8M10 9v8M14 9v8M18 9v8M4 20h16"/></svg><span>State B1</span></a>
+<a href="#exam" data-also="state" class="slim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 4-9 4-9-4zM7 10v5c3 2.500 7 2.500 10 0v-5M21 8v6"/></svg><span>Exams</span></a>
+</nav><a href="#today" id="pill"></a></div></header>
+<main id="main"><p class="wrap">Loading your course…</p></main>
+<p id="snd" role="status"></p>
+<footer id="foot"><p><span id="sync" role="status"></span> <a href="#move">Move progress</a></p></footer>
+<script src="content-a1.js"></script>
+<script src="content-a1b.js"></script>
+<script src="content-a2.js"></script>
+<script src="content-a2b.js"></script>
+<script src="content-b1.js"></script>
+<script src="content-life.js"></script>
+<script src="content-test.js"></script>
+<script src="alias.js"></script>
+<script src="exam.js"></script>
+<script src="state.js"></script>
+<script src="talk.js"></script>
+<script src="syn.js"></script>
+<script src="app.js"></script>
+</body></html>
