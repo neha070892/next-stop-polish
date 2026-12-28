@@ -407,7 +407,7 @@ function examTask(e) {
   } else if (e.k === 'write') {
     const T = e.two || [[e.task, 100, e.model]], mins = e.two ? 75 : 30, KEY = ['w', 'w2'];
     w(`${top}<div class="row" style="margin:14px 0 20px"><button data-run="tim">Start ${mins} minutes</button></div>${T.map(([task, n], i) => `<section class="part">${e.two ? `<h2>Text ${i + 1}, about ${n} words</h2>` : ''}<p>${task}${e.pts ? ' Write about:' : ''}</p>${e.pts ? `<ul class="rules">${e.pts.map(p => `<li>${p}</li>`).join('')}</ul>` : ''}
-    <label for="em${i || ''}" class="small quiet">${e.two ? 'Your text' : 'Your email. About 100 words is a good target.'}</label><textarea id="em${i || ''}" lang="pl" spellcheck="false" ${n < 60 ? 'class="short"' : ''}>${esc(S.ex[e.id]?.[KEY[i]] || '')}</textarea><p class="small quiet" id="wc${i || ''}"></p>
+    <label for="em${i || ''}" class="small quiet">${e.two ? 'Your text' : 'Your email. About 100 words is a good target.'}</label><textarea id="em${i || ''}" lang="pl" spellcheck="false" ${n < 60 ? 'class="short"' : ''}>${esc(S.ex[e.id]?.[KEY[i]] || '')}</textarea>${KEYS}<p class="small quiet" id="wc${i || ''}"></p>
     <div class="row"><button class="go chk" id="check${i || ''}" data-run="chk${i}" ${sample ? '' : 'hidden'}>Get corrections from Claude</button><button data-run="mod${i}">Show a model answer</button></div><div id="out${i || ''}" role="status" style="margin-top:20px"></div></section>`).join('')}`);
     handlers.tim = () => countdown(mins * 60, $('[data-run=tim]'));
     T.forEach(([task, n, model], i) => {
@@ -458,7 +458,7 @@ function talkTask(x) {
   main.innerHTML = `<div class="wrap chat"><p class="small"><a href="#talk">Back to all situations</a></p><h1>${x.t}</h1><p class="sub" style="margin-bottom:12px">${x.you}</p>
   <ul class="goals">${x.goals.map((g, i) => `<li class="${s.g?.[i] ? 'ok' : ''}">${g}</li>`).join('')}</ul>
   <div id="log" aria-live="polite">${s.m.map(bubble).join('')}</div><p id="st" class="quiet small" role="status"></p>
-  ${s.f ? `<h2>Feedback</h2><p class="text">${esc(s.f)}</p><button class="go" data-run="again">Start this conversation again</button>` : `<form id="cf"><label for="ci" class="small quiet">Your answer in Polish</label><textarea id="ci" lang="pl" rows="2" maxlength="600" spellcheck="false"></textarea>
+  ${s.f ? `<h2>Feedback</h2><p class="text">${esc(s.f)}</p><button class="go" data-run="again">Start this conversation again</button>` : `<form id="cf"><label for="ci" class="small quiet">Your answer in Polish</label><textarea id="ci" lang="pl" rows="2" maxlength="600" spellcheck="false"></textarea>${KEYS}
   <div class="row" style="margin-top:8px"><button class="go">Send</button><button type="button" data-run="mic" id="mic" ${micOff ? 'hidden' : ''}>Speak</button><button type="button" data-run="hint">Help me answer</button>${s.m.filter(m => m.u).length >= 2 ? '<button type="button" data-run="end">Finish and get feedback</button>' : ''}</div><p id="hi" class="small" style="margin-top:10px" lang="pl"></p>
   <p class="quiet small" style="margin-top:10px">${micOff ? 'To speak your answer, tap the box and use the microphone on your phone’s keyboard, set to Polish.' : 'Check the text after you speak, then send it.'}</p></form>`}</div>`;
   s.m.forEach((m, i) => handlers['en' + i] = () => { const p = $('#en' + i), b = $(`[data-run=en${i}]`); p.hidden = !p.hidden; b.textContent = p.hidden ? 'Show English' : 'Hide English'; b.setAttribute('aria-expanded', !p.hidden); });
@@ -717,10 +717,22 @@ const ASK = 'Nearly. One letter needs its Polish mark, because without it this i
 const KEYS = `<div class="keys" role="group" aria-label="Polish letters for typing"><span class="small quiet">Polish letters for typing, if your keyboard doesn’t have them</span>${[...'ąćęłńóśźż'].map(c => `<button type="button" data-ch="${c}">${c}</button>`).join('')}</div>`;
 // A Polish letter replaces the plain one just typed (dzien + ń = dzień). When the page has asked for a letter, it replaces the last plain one in the answer.
 function putLetter(b, c) {
-  const i = b.closest('fieldset,form').querySelector('input'); if (!i || i.disabled) return;
-  let p = i.selectionStart, e = i.selectionEnd; const base = flat(c), low = i.value.toLowerCase();
-  if (p === e) { if (low[p - 1] === base) p--; else if (i.dataset.ask && low.lastIndexOf(base) >= 0) { p = low.lastIndexOf(base); e = p + 1; } }
-  i.setRangeText(c, p, e, 'end'); i.focus();
+  const i = b.closest('fieldset,form,section').querySelector('input,textarea'); if (!i || i.disabled) return;
+  let p = i.selectionStart, e = i.selectionEnd; const base = flat(c), low = i.value.toLowerCase(), pressed = i.dataset.pressed && !i.dataset.ask;
+  if (c === 'del') { if (p === e) p = Math.max(0, p - 1); c = ''; }
+  else if (p === e && c !== base) { if (low[p - 1] === base && !pressed) p--; else if (i.dataset.ask && low.lastIndexOf(base) >= 0) { p = low.lastIndexOf(base); e = p + 1; } }
+  i.setRangeText(c, p, e, 'end'); i.dispatchEvent(new Event('input', {bubbles: true}));
+  i.dataset.pressed = 1; // the last letter came from a button, so a Polish letter after it is a new one
+  if (!TOUCH) i.focus(); // on a phone, focus would open the keyboard over the letters
+}
+addEventListener('input', e => { if (e.isTrusted) delete e.target.dataset.pressed; });
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+// Every typed answer can be built from buttons: its own letters mixed with those of the wrong forms, in alphabetical order.
+function letterKeys(d) {
+  const all = new Set([...d.ans, ...(d.alt || [])].join('').toLowerCase().match(/[a-ząćęłńóśźż]/g));
+  for (const c of [...all]) all.add(flat(c));
+  for (const c of 'aeiomnrtkyw') if (all.size < 9) all.add(c);
+  return `<div class="keys" role="group" aria-label="Letters for your answer"><span class="small quiet">Press the letters to build your answer, or type it. Some letters aren’t needed.</span>${[...all].sort((a, b) => a.localeCompare(b, 'pl')).map(c => `<button type="button" data-ch="${c}" lang="pl">${c}</button>`).join('')}${d.ans.some(a => a.includes(' ')) ? '<button type="button" class="wide-key" data-ch=" ">Space</button>' : ''}<button type="button" class="wide-key" data-ch="del">Delete</button></div>`;
 }
 // Missing-letter questions: pattern -> letters to choose from, the right one first.
 const LETTERS = {'sz_oła': ['k', 't', 'p', 'g'], '_ _eka': ['rz', 'ż', 'sz', 'cz'], 'd_ień': ['z', 'ź', 'ż', 's']};
@@ -756,12 +768,12 @@ function drill(d, choose) {
     });
     keyer = e => handlers['o' + (e.key - 1)] && e.key >= 1 && e.key <= o.length && handlers['o' + (e.key - 1)]();
   } else if (d.k === 't') {
-    shell(d.alt ? kind : isGap ? 'Type the missing word' : 'Type the answer', ask + `<form id="tf"><label for="ti" class="small quiet">Your answer</label><input id="ti" lang="pl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><p id="near" class="hintbox" role="status"></p>${d.ans.some(a => marks(a)) ? KEYS : ''}<button class="go" id="tb">Check</button> ${d.alt ? '<button type="button" data-run="opts">Show options</button>' : '<button type="button" data-run="idk">I don’t know</button>'}</form><div id="fb" aria-live="polite"></div>`);
-    const inp = $('#ti'); inp.focus({preventScroll: true});
-    const end = v => { inp.disabled = true; document.querySelectorAll('#tf button').forEach(b => b.hidden = true); result(d, v ? judge(d, v) : 'no', v); };
+    shell(d.alt ? kind : isGap ? 'Type the missing word' : 'Type the answer', ask + `<form id="tf"><label for="ti" class="small quiet">Your answer</label><input id="ti" lang="pl" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><p id="near" class="hintbox" role="status"></p>${letterKeys(d)}<button class="go" id="tb">Check</button> ${d.alt ? '<button type="button" data-run="opts">Show options</button>' : '<button type="button" data-run="idk">I don’t know</button>'}</form><div id="fb" aria-live="polite"></div>`);
+    const inp = $('#ti'); if (!TOUCH) inp.focus({preventScroll: true});
+    const end = v => { inp.disabled = true; $('#tf .keys').remove(); document.querySelectorAll('#tf button').forEach(b => b.hidden = true); result(d, v ? judge(d, v) : 'no', v); };
     $('#tf').onsubmit = e => {
       e.preventDefault(); const v = inp.value.trim(); if (!v || inp.disabled) return;
-      if (judge(d, v) === 'ask' && !inp.dataset.ask) { inp.dataset.ask = 1; $('#near').textContent = ASK; return inp.focus(); }
+      if (judge(d, v) === 'ask' && !inp.dataset.ask) { inp.dataset.ask = 1; $('#near').textContent = ASK; if (!TOUCH) inp.focus(); return; }
       $('#near').textContent = ''; end(v);
     };
     handlers.idk = () => end(''); handlers.opts = () => drill(d, true);

@@ -104,6 +104,7 @@ Keep these behaviours when you change the code:
 - Word cards always offer four answers. The learner never rates their own answer.
 - A typed answer without Polish marks counts as right, with the correct spelling shown. The exception is when the plain spelling is another real form (`gazeta` for `gazetę`): then the page asks for the letter first.
 - Practice suggests its grammar lecture first (`suggest`): on Today, on the topic page and on the first screen of a round. It can always be skipped, and the lecture leads back to the practice. `lessonOf` picks the lecture, and `BEFORE` holds the exceptions. Topics with no lecture get no suggestion.
+- Every typed answer can be built by pressing letters (`letterKeys`): the letters of the answer mixed with those of the wrong forms. Typing on a keyboard works too.
 - The page always opens on Today.
 - A day counts for the streak after 10 answers.
 
