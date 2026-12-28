@@ -611,7 +611,15 @@ function tick(ok, cap = 60) { // time is capped per answer, so a page left open 
 }
 function count(ok) { const s = tick(ok); run.n++; run.s += s; if (ok) run.right++; }
 const later = (item, gap) => run.q.splice(Math.min(run.q.length, run.i + gap), 0, item);
+// A missed question or word comes back in this round, at most twice, and only after something else. With nothing left in between
+// it would be the same screen again, which looks as if the page is stuck. The notebook and the word cards bring it back later.
+function comeBack(item, gap) {
+  const it = run.q[run.i], re = (it.re || 0) + 1, rest = run.q.slice(run.i + 1);
+  if (re > 2 || !rest.length || rest.some(x => x.k === item.k && x.id === item.id)) return null;
+  const again = {...item, re}; later(again, gap); return again;
+}
 function shell(kind, body) {
+  if (run.q[run.i]?.re) kind += ' · one more try, you missed this earlier';
   document.body.classList.add('playing');
   main.innerHTML = `<div class="run"><div class="prog"><button class="x" data-run="quit">Close</button><div role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="${run.q.length}" aria-valuenow="${run.i}"><i style="width:${run.i / run.q.length * 100}%"></i></div><span class="quiet small">${run.q.length - run.i} left</span></div>${run.i === 0 && run.les ? suggest(LEC[run.les], 'resume') : ''}<p class="kind">${kind}</p>${body}</div>`;
   scrollTo(0, 0);
@@ -670,7 +678,7 @@ function card(w) {
     const ok = o[i] === w;
     document.querySelectorAll('.opts button').forEach((b, j) => { b.disabled = true; if (o[j] === w) b.className = 'r'; else if (j === i) b.className = 'w'; });
     $('#back').innerHTML = `${toPl ? sayBtn(w.pl) : ''}${example(w)}`;
-    $('#act').innerHTML = `<p><b class="${ok ? 'ok-t' : ''}">${ok ? 'Right.' : i < 0 ? 'Here is the answer.' : 'Not quite.'}</b> <span class="quiet">${ok ? `You’ll see it again in ${plural(nextIv(c, 3), 'day')}.` : 'It comes back later in this round.'}</span></p><div class="row"><button class="go" data-run="on">Continue</button></div>`;
+    $('#act').innerHTML = `<p><b class="${ok ? 'ok-t' : ''}">${ok ? 'Right.' : i < 0 ? 'Here is the answer.' : 'Not quite.'}</b> <span class="quiet">${ok ? `You’ll see it again in ${plural(nextIv(c, 3), 'day')}.` : run.i + 1 < run.q.length && (run.q[run.i].re || 0) < 2 ? 'It comes back later in this round.' : 'It comes back in your next session.'}</span></p><div class="row"><button class="go" data-run="on">Continue</button></div>`;
     handlers.on = () => grade(w, ok ? 3 : 0); // a right answer counts as easy, a wrong one comes back in this round
     keyer = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); handlers.on(); } };
     $('#act .go').focus({preventScroll: true}); $('#act').scrollIntoView({block: 'nearest'});
@@ -681,7 +689,7 @@ function card(w) {
 function grade(w, g) {
   const c = S.cards[w.id], iv = nextIv(c, g), e = Math.min(3, Math.max(1.3, (c?.e || 2.4) + [-.25, -.12, 0, .12][g]));
   S.cards[w.id] = {iv, e: +e.toFixed(2), r: g ? (c?.r || 0) + 1 : 0, l: (c?.l || 0) + (g ? 0 : 1), du: iv ? dayStart(iv) : Date.now(), t: Date.now()};
-  count(g > 0); if (!g) later(W(w.id), 6);
+  count(g > 0); if (!g) comeBack(W(w.id), 6);
   save('cards', 'progress'); next();
 }
 
@@ -853,11 +861,11 @@ function result(d, v, given, picked) {
   };
   record(ok, prev); count(ok);
   const by = run.by[d.u] ||= [0, 0]; by[1]++; if (ok) by[0]++;
-  let again = null; if (!ok && !['check', 'test'].includes(run.mode) && !run.q.slice(run.i + 1).some(x => x.id === d.id)) { again = D(d.id); later(again, 7); }
+  const practice = !['check', 'test'].includes(run.mode), again = !ok && practice ? comeBack(D(d.id), 7) : null;
   const a = d.ans[0], whole = line(d);
   $('#fb').innerHTML = `<div class="fb ${ok ? '' : 'no'}"><p><b>${{ok: 'Right', marks: 'Close, and it counts as right. With Polish letters:', ask: 'Not quite: the Polish letter matters here', no: 'Not quite'}[v]}</b></p>
-  <div class="row" style="margin-bottom:8px">${/[A-Za-ząćęłńóśźż]/.test(whole) ? sayBtn(whole) : ''}<span class="ans" lang="pl" style="flex:1">${esc(whole)}${d.en ? `<span class="en" lang="en">${esc(d.en)}</span>` : ''}</span></div><p>${esc(d.why)}</p>
-  <div class="row"><button class="go" data-run="next">Next</button>${!ok && d.k !== 'c' && given && !picked ? '<button data-run="fix">Count it as right</button>' : ''}</div></div>`;
+  <div class="row" style="margin-bottom:8px">${/[A-Za-ząćęłńóśźż]/.test(whole) ? sayBtn(whole) : ''}<span class="ans" lang="pl" style="flex:1">${esc(whole)}${d.en ? `<span class="en" lang="en">${esc(d.en)}</span>` : ''}</span></div><p>${esc(d.why)}</p>${ok || !practice ? '' : `<p class="small quiet">${again ? 'You’ll get one more try later in this round.' : 'It’s saved in your mistake notebook and comes back in a later session.'}</p>`}
+  <div class="row"><button class="go" data-run="next">${run.i + 1 < run.q.length ? 'Next' : 'Finish'}</button>${!ok && d.k !== 'c' && given && !picked ? '<button data-run="fix">Count it as right</button>' : ''}</div></div>`;
   handlers.next = next;
   handlers.fix = () => {
     record(true, prev); run.right = before + 1; S.days[ymd()].r++; by[0]++;
@@ -900,6 +908,8 @@ document.addEventListener('click', e => {
   if (t.do) return actions[t.do](t);
   if (t.run) handlers[t.run]?.();
 });
+// A key held down must not press the next button as well.
+document.addEventListener('keydown', e => { if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.closest('button')) e.preventDefault(); }, true);
 document.addEventListener('keydown', e => { if (!live || e.ctrlKey || e.metaKey || e.altKey) return; if (e.target.closest('button') && (e.key === 'Enter' || e.key === ' ')) return; if (e.target.closest('input,textarea')) return; keyer?.(e); });
 // The view is kept in history state, not in the address, so reopening the page always starts on Today.
 let view = 'today';

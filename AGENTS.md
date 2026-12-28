@@ -98,7 +98,7 @@ A paragraph. *Polish words* go between stars and are shown in bold.
 
 Keep these behaviours when you change the code:
 
-- A question answered right is not asked again soon. It rests for 3, 7, 21 and then 60 days (`REST`). A wrong one comes back in the same round, and stays in the mistake notebook until it is right on two different days.
+- A question answered right is not asked again soon. It rests for 3, 7, 21 and then 60 days (`REST`). A wrong one comes back in the same round (`comeBack`), at most twice and never straight after itself, because the same empty screen looks like a freeze. It stays in the mistake notebook until it is right on two different days.
 - When a round runs out of questions, it adds new words or gets shorter. It never repeats questions that are resting.
 - A topic is finished at 80% in its test. The test uses questions the learner hasn't practised.
 - Word cards always offer four answers. The learner never rates their own answer.
